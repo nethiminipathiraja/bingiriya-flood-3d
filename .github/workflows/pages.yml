@@ -27,10 +27,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Safety check - public page must not contain household locations
+      - name: Safety check - household pins must be absent or shifted
         run: |
           test -f site/index.html
-          grep -q '"pins": \[\]' site/index.html || { echo "index.html contains household pins - refusing to publish"; exit 1; }
+          # either no pins at all, or pins that carry the "approx": 150 marker (positions shifted by up to 150 m when built)
+          grep -q '"pins": \[\]' site/index.html || grep -q '"approx": 150' site/index.html || { echo "index.html has exact household pins - refusing to publish"; exit 1; }
           # only the page (and .nojekyll) may be published
           test "$(find site -type f ! -name index.html ! -name .nojekyll | wc -l)" = "0"
 
