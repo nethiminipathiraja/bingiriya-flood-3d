@@ -1,0 +1,44 @@
+name: Deploy 3D flood map to GitHub Pages
+
+# The page is a static build (3D flood map); nothing else is published.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Safety check - public page must not contain household locations
+        run: |
+          test -f site/index.html
+          grep -q '"pins": \[\]' site/index.html || { echo "index.html contains household pins - refusing to publish"; exit 1; }
+          # only the page (and .nojekyll) may be published
+          test "$(find site -type f ! -name index.html ! -name .nojekyll | wc -l)" = "0"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
