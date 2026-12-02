@@ -29,11 +29,13 @@ jobs:
 
       - name: Safety check - household pins must be absent or shifted
         run: |
-          test -f site/index.html
-          # either no pins at all, or pins that carry the "approx": 150 marker (positions shifted by up to 150 m when built)
-          grep -q '"pins": \[\]' site/index.html || grep -q '"approx": 150' site/index.html || { echo "index.html has exact household pins - refusing to publish"; exit 1; }
-          # only the page (and .nojekyll) may be published
-          test "$(find site -type f ! -name index.html ! -name .nojekyll | wc -l)" = "0"
+          for f in site/index.html site/map2d.html; do
+            test -f "$f"
+            # either no pins at all, or pins that carry the "approx": 150 marker (positions shifted by up to 150 m when built)
+            grep -q '"pins": \[\]' "$f" || grep -q '"approx": 150' "$f" || { echo "$f has exact household pins - refusing to publish"; exit 1; }
+          done
+          # only the two pages (and .nojekyll) may be published
+          test "$(find site -type f ! -name index.html ! -name map2d.html ! -name .nojekyll | wc -l)" = "0"
 
       - uses: actions/configure-pages@v5
 

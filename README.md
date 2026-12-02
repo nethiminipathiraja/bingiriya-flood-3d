@@ -1,6 +1,6 @@
 # Bingiriya 3D flood map
 
-Interactive 3D map of model-predicted household flood depth (cm above floor) after cyclone Ditwah, Bingiriya DS, Sri Lanka.
+Interactive 3D map (`index.html`) and 2D map (`map2d.html`) of model-predicted household flood depth (cm above floor) after cyclone Ditwah, Bingiriya DS, Sri Lanka.
 Part of an MSc thesis on spatial flood-hazard modelling.
 
 **Research prototype - not a hazard map for decisions.**
