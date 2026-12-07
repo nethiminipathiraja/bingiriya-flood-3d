@@ -33,12 +33,25 @@
   .gnl { background:rgba(8,14,22,.72); border:0; box-shadow:none; color:#fff; font:500 11px system-ui; padding:1px 4px; border-radius:3px; white-space:nowrap; }
   .gnl.s { color:#ffd166; font-weight:700; font-size:12.5px; }
   .rvl { background:rgba(8,14,22,.8); border:0; box-shadow:none; color:#8ecbff; font:italic 700 13px system-ui; padding:1px 5px; border-radius:3px; }
+  .gnl, .rvl { display:inline-block; transform:translate(-50%,-50%); white-space:nowrap; }
   .dia { width:14px; height:14px; transform:rotate(45deg); border:2px solid #ffd166; }
+  body.print #ctl, body.print #tip, body.print #note, body.print .leaflet-control-zoom { display:none !important; }
+  #ptitle, #pnorth { display:none; }
+  body.print #ptitle { display:block; position:fixed; z-index:1000; top:14px; left:14px; background:rgba(255,255,255,.93); color:#1f2933; border:1px solid #c5ccd6; border-radius:6px; padding:10px 14px; max-width:520px; }
+  body.print #ptitle b { font-size:19px; } body.print #ptitle div { font-size:12.5px; color:#52606d; margin-top:2px; }
+  body.print #pnorth { display:block; position:fixed; z-index:1000; top:16px; right:16px; width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.93); border:1px solid #c5ccd6; text-align:center; font:700 12px/1 system-ui; color:#1f2933; padding-top:5px; }
+  body.print #pnorth::after { content:""; display:block; margin:3px auto 0; border-left:7px solid transparent; border-right:7px solid transparent; border-bottom:20px solid #d64545; width:0; }
+  body.print .panel { background:rgba(255,255,255,.95); color:#1f2933; border-color:#c5ccd6; }
+  body.print #leg { left:14px; bottom:14px; width:330px; } body.print #legT { color:#1f2933; font-weight:600; } body.print .ticks, body.print .lg2 { color:#3e4c59; } body.print .sw div { height:15px; }
+  body.print .gnl { background:rgba(255,255,255,.85); color:#7a4b00; font-weight:700; font-size:14px; border:1px solid #d9a441; }
+  body.print .rvl { background:rgba(255,255,255,.88); color:#0b4fa8; }
   @media (max-width:760px){ #note{display:none;} #ctl{width:240px;left:50px;} #leg{width:240px;left:50px;} }
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="ptitle"><b>Predicted household flood depth</b><div>Bingiriya DS, Kurunegala · Cyclone Ditwah · random-forest model on 80 surveyed households</div><div>Names: GN divisions that contain survey points. Elsewhere: road map. No prediction beyond 2.5 km from the Deduru Oya.</div></div>
+<div id="pnorth">N</div>
 
 <div class="panel" id="ctl">
   <h1>Bingiriya 2D flood map</h1>
@@ -66,7 +79,7 @@
 </div>
 
 <div class="panel" id="leg"><div id="legT"></div><div id="legBody"></div>
-  <div class="lg2"><i style="background:#1565c0"></i>Deduru Oya (mapped bank width; <span id="rw"></span> m estimate where only the centre line is mapped)<br><i style="background:#4fc3f7"></i>tanks / ponds &nbsp; <i style="background:#29b6f6;height:4px"></i>canals, streams (schematic width)</div></div>
+  <div class="lg2"><i style="background:#1565c0"></i>Deduru Oya (mapped bank width; <span id="rw"></span> m estimate where only the centre line is mapped)<br><i style="background:#4fc3f7"></i>tanks / ponds &nbsp; <i style="background:#29b6f6;height:4px"></i>canals, streams (schematic width)<br><span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #fff;background:#8c1a58;box-shadow:0 0 0 1px #555;margin:0 8px 0 2px"></span>surveyed household, coloured by observed depth &nbsp; <span style="border-bottom:2px solid #ffd166;border-top:2px solid #333;display:inline-block;width:16px;vertical-align:3px"></span> GN border</div></div>
 <div class="panel" id="tip">Hover over the map</div>
 <div class="panel" id="note"><b style="color:var(--ink)">Research prototype – not a hazard map for decisions.</b> Random forest on terrain and water-distance features, trained on 80 surveyed households after cyclone Ditwah (R² ≈ 0.5 on random train/test splits, much lower for unseen areas). Colours show what a <i>house</i> at that spot would likely have had above its floor, not the water level over open ground. Nothing is predicted more than 2.5 km from the Deduru (no surveyed households there).</div>
 
@@ -94,6 +107,8 @@ const ELR = [[0, rgb('#26734a')], [.33, rgb('#7ea850')], [.6, rgb('#e9d66b')], [
 let eMin = 1e9, eMax = -1e9; for (const v of ELEV) { if (v < eMin) eMin = v; if (v > eMax) eMax = v; }
 const ELo = Math.floor(eMin), EHi = Math.ceil(eMax);
 let mode = 'depth', style = 'band', thr = 0;
+const PRINT = /[?&]print=1/.test(location.search);
+if (PRINT) document.body.classList.add('print');
 
 // ---- canvases covering the study window exactly (north-up, linear in lon/lat)
 const TW = 3072, TH = Math.round(TW * H / W), PXM = TW / W;
@@ -150,15 +165,16 @@ function paintWater() {
 }
 
 // ---- map
-const map = L.map('map', { zoomControl: true, preferCanvas: true });
+const map = L.map('map', { zoomControl: true, preferCanvas: true, zoomSnap: 1, fadeAnimation: false, zoomAnimation: false });
 const BOUNDS = [[LAT1, X0], [Y0, LON1]];
-map.fitBounds(BOUNDS);
+map.fitBounds(BOUNDS, { padding: PRINT ? [20, 20] : [0, 0] });
 const tiles = {
   sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' }),
-  osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }),
+  osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, detectRetina: PRINT, attribution: '© OpenStreetMap contributors' }),
   dark: L.layerGroup()
 };
-let curBase = tiles.sat.addTo(map);
+let curBase = (PRINT ? tiles.osm : tiles.sat).addTo(map);
+if (PRINT) { $('base').value = 'osm'; L.control.scale({ metric: true, imperial: false, position: 'bottomright' }).addTo(map); }
 const floodOv = L.imageOverlay(baseC.toDataURL(), BOUNDS, { opacity: .8, interactive: false }).addTo(map);
 const waterOv = L.imageOverlay(waterC.toDataURL(), BOUNDS, { opacity: 1, interactive: false }).addTo(map);
 waterOv.getElement && 0;
@@ -170,6 +186,7 @@ D.gn.forEach(g => {
     L.polyline(pts, { color: '#000', weight: g.s ? 5 : 4, opacity: .5, interactive: false }).addTo(gnLines);
     L.polyline(pts, { color: g.s ? '#ffd166' : '#ffffff', weight: g.s ? 2.6 : 1.6, opacity: .95, interactive: false }).addTo(gnLines); });
   const [lo, la] = g.lab; if (lo < X0 || lo > LON1 || la > Y0 || la < LAT1) return;
+  if (PRINT && !g.s) return;                                   // print: only GN divisions that contain survey points are named
   L.marker([la, lo], { icon: L.divIcon({ className: '', html: `<div class="gnl${g.s ? ' s' : ''}">${g.n}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(gnNames);
 });
 L.marker([D.river_label[1], D.river_label[0]], { icon: L.divIcon({ className: '', html: '<div class="rvl">Deduru Oya</div>', iconSize: [0, 0] }), interactive: false }).addTo(rvLabel);
@@ -213,6 +230,8 @@ map.on('mousemove', e => {
 });
 $('rw').textContent = '≈' + (D.river_w_est || 50);
 paintBase(); paintWater(); legend();
+if (PRINT) { floodOv.setOpacity(.78); $('op').value = 78; }
+window.__ready = true;
 </script>
 </body>
 </html>
